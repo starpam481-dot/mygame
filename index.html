@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Whack-a-Mole - Village Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #8B4513 0%, #D2691E 50%, #8B4513 100%);
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        body.has-background {
+            background: url('background.jpg') no-repeat center center fixed;
+            background-size: cover;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #error-display {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(255, 0, 0, 0.9);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 1000;
+            display: none;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        #score-board {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            font-size: 24px;
+            z-index: 100;
+            display: flex;
+            gap: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        #combo-display {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #ff6b6b, #ffd93d);
+            color: white;
+            padding: 10px 25px;
+            border-radius: 20px;
+            font-size: 28px;
+            font-weight: bold;
+            z-index: 100;
+            display: none;
+            animation: pulse 0.5s ease-in-out;
+            box-shadow: 0 4px 15px rgba(255,107,107,0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.2); }
+        }
+
+        #game-area {
+            position: relative;
+            width: 90vw;
+            max-width: 800px;
+            height: 60vh;
+            margin-top: 80px;
+        }
+
+        .hole {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            overflow: hidden;
+        }
+
+        .hole::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 60px;
+            background: 
+                radial-gradient(ellipse at 30% 40%, rgba(90, 50, 20, 0.4) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 35%, rgba(70, 40, 15, 0.3) 0%, transparent 45%),
+                radial-gradient(ellipse at center, 
+                    #2a1508 0%, 
+                    #3d2110 30%, 
+                    #4a2511 50%, 
+                    rgba(60, 35, 15, 0.8) 70%, 
+                    rgba(50, 30, 12, 0.4) 85%, 
+                    transparent 100%);
+            border-radius: 50%;
+            z-index: 1;
+            box-shadow: 
+                inset 0 -8px 20px rgba(0, 0, 0, 0.9),
+                inset 3px 0 8px rgba(0, 0, 0, 0.6),
+                inset -3px 0 8px rgba(0, 0, 0, 0.6),
+                0 3px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .hole::after {
+            content: '';
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90px;
+            height: 45px;
+            background: 
+                radial-gradient(ellipse at center, 
+                    #0a0503 0%, 
+                    #1a0f08 40%, 
+                    rgba(25, 15, 8, 0.7) 65%, 
+                    transparent 100%);
+            border-radius: 50%;
+            z-index: 0;
+            filter: blur(4px);
+        }
+
+        .hole:nth-child(1) { left: calc(50% - 250px); top: 0; }
+        .hole:nth-child(2) { left: 50%; top: 0; transform: translateX(-50%); }
+        .hole:nth-child(3) { left: calc(50% + 250px); top: 0; transform: translateX(-100%); }
+        .hole:nth-child(4) { left: calc(50% - 225px); top: 120px; }
+        .hole:nth-child(5) { left: 50%; top: 120px; transform: translateX(-50%); }
+        .hole:nth-child(6) { left: calc(50% + 225px); top: 120px; transform: translateX(-100%); }
+        .hole:nth-child(7) { left: calc(50% - 200px); top: 240px; }
+        .hole:nth-child(8) { left: 50%; top: 240px; transform: translateX(-50%); }
+        .hole:nth-child(9) { left: calc(50% + 200px); top: 240px; transform: translateX(-100%); }
+
+        .target {
+            position: absolute;
+            width: 80px;
+            height: 100px;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center bottom;
+            pointer-events: none;
+            transition: bottom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+            z-index: 2;
+        }
+
+        .target.carrot {
+            background-image: url('carrot.png');
+        }
+
+        .target.mole {
+            background-image: url('mole.png');
+        }
+
+        .target.up {
+            bottom: 20px;
+            pointer-events: all;
+        }
+
+        .target.down {
+            bottom: -100px;
+            transition: bottom 0.25s ease-in;
+        }
+
+        .hit-effect {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, #ffd700, transparent);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: explode 0.5s ease-out forwards;
+            z-index: 50;
+        }
+
+        @keyframes explode {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(3);
+                opacity: 0;
+            }
+        }
+
+        #start-screen, #end-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            color: white;
+        }
+
+        #end-screen {
+            display: none;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transition: transform 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .final-score {
+            font-size: 36px;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .hole {
+                width: 80px;
+                height: 80px;
+            }
+
+            .hole::before {
+                width: 75px;
+                height: 40px;
+            }
+
+            .hole::after {
+                width: 65px;
+                height: 32px;
+            }
+
+            .target {
+                width: 60px;
+                height: 75px;
+            }
+
+            #score-board {
+                font-size: 18px;
+                padding: 10px 20px;
+                gap: 15px;
+            }
+
+            h1 {
+                font-size: 36px;
+            }
+
+            button {
+                font-size: 20px;
+                padding: 12px 30px;
+            }
+
+            .hole:nth-child(1) { left: calc(50% - 165px); }
+            .hole:nth-child(3) { left: calc(50% + 165px); }
+            .hole:nth-child(4) { left: calc(50% - 150px); }
+            .hole:nth-child(6) { left: calc(50% + 150px); }
+            .hole:nth-child(7) { left: calc(50% - 135px); }
+            .hole:nth-child(9) { left: calc(50% + 135px); }
+        }
+    </style>
+</head>
+<body>
+    <div id="error-display"></div>
+    
+    <div id="game-container">
+        <div id="start-screen">
+            <h1>🥕 Whack-a-Mole 🥕</h1>
+            <p style="font-size: 20px; margin-bottom: 10px;">به هویج‌های سبز بزن!</p>
+            <p style="font-size: 18px; color: #ff6b6b;">از موش‌های قرمز دوری کن!</p>
+            <button onclick="startGame()">شروع بازی</button>
+        </div>
+
+        <div id="end-screen">
+            <h1>بازی تمام شد!</h1>
+            <div class="final-score" id="final-score"></div>
+            <button onclick="location.reload()">بازی دوباره</button>
+        </div>
+
+        <div id="score-board">
+            <div>امتیاز: <span id="score">0</span></div>
+            <div>زمان: <span id="timer">30</span></div>
+        </div>
+
+        <div id="combo-display"></div>
+
+        <div id="game-area">
+            <div class="hole" data-index="0"></div>
+            <div class="hole" data-index="1"></div>
+            <div class="hole" data-index="2"></div>
+            <div class="hole" data-index="3"></div>
+            <div class="hole" data-index="4"></div>
+            <div class="hole" data-index="5"></div>
+            <div class="hole" data-index="6"></div>
+            <div class="hole" data-index="7"></div>
+            <div class="hole" data-index="8"></div>
+        </div>
+    </div>
+
+    <script>
+        // Error logging
+        const errorDisplay = document.getElementById('error-display');
+        const errors = [];
+
+        window.onerror = function(msg, url, line, col, error) {
+            const errorMsg = `خطا: ${msg} (خط ${line})`;
+            errors.push(errorMsg);
+            errorDisplay.textContent = errors.join('\n');
+            errorDisplay.style.display = 'block';
+            return false;
+        };
+
+        function logError(msg) {
+            errors.push(msg);
+            errorDisplay.textContent = errors.join('\n');
+            errorDisplay.style.display = 'block';
+        }
+
+        // Preload images
+        const images = ['background.jpg', 'carrot.png', 'mole.png'];
+        let loadedImages = 0;
+
+        images.forEach(src => {
+            const img = new Image();
+            img.onload = function() {
+                loadedImages++;
+                if (src === 'background.jpg') {
+                    document.body.classList.add('has-background');
+                }
+            };
+            img.onerror = function() {
+                logError(`تصویر ${src} پیدا نشد`);
+            };
+            img.src = src;
+        });
+
+        let score = 0;
+        let timeLeft = 30;
+        let gameActive = false;
+        let combo = 0;
+        let gameInterval;
+        let timerInterval;
+        let currentSpeed = 1500;
+
+        const holes = document.querySelectorAll('.hole');
+        const scoreDisplay = document.getElementById('score');
+        const timerDisplay = document.getElementById('timer');
+        const comboDisplay = document.getElementById('combo-display');
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+
+        function startGame() {
+            try {
+                startScreen.style.display = 'none';
+                gameActive = true;
+                score = 0;
+                timeLeft = 30;
+                combo = 0;
+                currentSpeed = 1500;
+                scoreDisplay.textContent = score;
+                timerDisplay.textContent = timeLeft;
+
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    timerDisplay.textContent = timeLeft;
+                    if (timeLeft <= 0) {
+                        endGame();
+                    }
+                }, 1000);
+
+                gameInterval = setInterval(spawnTarget, currentSpeed);
+            } catch (e) {
+                logError('خطا در شروع بازی: ' + e.message);
+            }
+        }
+
+        function spawnTarget() {
+            try {
+                if (!gameActive) return;
+
+                const randomHole = holes[Math.floor(Math.random() * holes.length)];
+                if (randomHole.querySelector('.target')) return;
+
+                const isCarrot = Math.random() > 0.3;
+                const target = document.createElement('div');
+                target.className = `target ${isCarrot ? 'carrot' : 'mole'}`;
+
+                randomHole.appendChild(target);
+
+                setTimeout(() => {
+                    target.classList.add('up');
+                }, 50);
+
+                const displayTime = Math.max(800, currentSpeed - 300);
+                setTimeout(() => {
+                    if (target.parentElement && target.classList.contains('up')) {
+                        target.classList.remove('up');
+                        target.classList.add('down');
+                        setTimeout(() => target.remove(), 250);
+                    }
+                }, displayTime);
+
+                target.addEventListener('click', () => handleHit(target, isCarrot, randomHole));
+            } catch (e) {
+                logError('خطا در spawn: ' + e.message);
+            }
+        }
+
+        function handleHit(target, isCarrot, hole) {
+            try {
+                if (!gameActive || !target.classList.contains('up')) return;
+
+                target.classList.remove('up');
+                target.classList.add('down');
+
+                if (isCarrot) {
+                    score += 10;
+                    combo++;
+                    
+                    if (combo >= 3) {
+                        const bonusPoints = combo * 5;
+                        score += bonusPoints;
+                        showCombo(combo);
+                    }
+
+                    if (score % 50 === 0 && currentSpeed > 600) {
+                        currentSpeed -= 100;
+                        clearInterval(gameInterval);
+                        gameInterval = setInterval(spawnTarget, currentSpeed);
+                    }
+
+                    if (navigator.vibrate) {
+                        navigator.vibrate(50);
+                    }
+                } else {
+                    score = Math.max(0, score - 15);
+                    combo = 0;
+                    
+                    if (navigator.vibrate) {
+                        navigator.vibrate([100, 50, 100]);
+                    }
+                }
+
+                scoreDisplay.textContent = score;
+                createHitEffect(hole);
+                setTimeout(() => target.remove(), 250);
+            } catch (e) {
+                logError('خطا در handleHit: ' + e.message);
+            }
+        }
+
+        function showCombo(comboCount) {
+            try {
+                comboDisplay.textContent = `🔥 COMBO x${comboCount}! 🔥`;
+                comboDisplay.style.display = 'block';
+                setTimeout(() => {
+                    comboDisplay.style.display = 'none';
+                }, 1000);
+            } catch (e) {
+                logError('خطا در showCombo: ' + e.message);
+            }
+        }
+
+        function createHitEffect(hole) {
+            try {
+                const effect = document.createElement('div');
+                effect.className = 'hit-effect';
+                const rect = hole.getBoundingClientRect();
+                effect.style.left = rect.left + rect.width / 2 - 30 + 'px';
+                effect.style.top = rect.top + rect.height / 2 - 30 + 'px';
+                document.body.appendChild(effect);
+                setTimeout(() => effect.remove(), 500);
+            } catch (e) {
+                logError('خطا در effect: ' + e.message);
+            }
+        }
+
+        function endGame() {
+            try {
+                gameActive = false;
+                clearInterval(gameInterval);
+                clearInterval(timerInterval);
+                
+                document.querySelectorAll('.target').forEach(t => t.remove());
+                
+                document.getElementById('final-score').textContent = `امتیاز نهایی: ${score}`;
+                endScreen.style.display = 'flex';
+            } catch (e) {
+                logError('خطا در endGame: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>
+
